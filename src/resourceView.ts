@@ -112,6 +112,8 @@ export class ResourceViewProvider implements vscode.WebviewViewProvider {
       yaml: iconUri('yaml.svg'),
       yml: iconUri('yaml.svg'),
       json: iconUri('json.svg'),
+      bicep: iconUri('bicep.svg'),
+      bicepparam: iconUri('bicep.svg'),
     };
     if (this.pendingHtml) {
       this.view.webview.html = this.pendingHtml;
