@@ -29,7 +29,10 @@
     "onLanguage:terraform",
     "onLanguage:yaml",
     "onLanguage:json",
-    "onLanguage:hcl"
+    "onLanguage:hcl",
+    "onLanguage:bicep",
+    "onLanguage:bicep-params",
+    "workspaceContains:**/*.bicep"
   ],
   "main": "./dist/extension.js",
   "capabilities": {

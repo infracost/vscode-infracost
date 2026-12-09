@@ -111,6 +111,7 @@ function createClient(): LanguageClient {
       { scheme: 'file', language: 'terraform' },
       { scheme: 'file', language: 'yaml' },
       { scheme: 'file', language: 'json' },
+      { scheme: 'file', pattern: '**/*.{bicep,bicepparam}' },
     ],
     synchronize: {
       configurationSection: 'infracost',
@@ -451,7 +452,7 @@ function isSupportedFile(fsPath: string): boolean {
   if (lower.endsWith('.tf') || lower.endsWith('.hcl')) {
     return true;
   }
-  return lower.endsWith('.yml') || lower.endsWith('.yaml') || lower.endsWith('.json');
+  return ['.yml', '.yaml', '.json', '.bicep', '.bicepparam'].some((ext) => lower.endsWith(ext));
 }
 
 async function setupClient(c: LanguageClient): Promise<void> {
