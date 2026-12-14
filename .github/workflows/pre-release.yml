@@ -12,12 +12,41 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check the inputs
+        env:
+          VERSION: ${{ inputs.version }}
+          LSP_VERSION: ${{ inputs.lspVersion }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Pre-releases run on master, not $GITHUB_REF"; exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "::error::$VERSION is not X.Y.Z-pre"; exit 1
+          fi
+          if ! [[ "$LSP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$LSP_VERSION is not X.Y.Z"; exit 1
+          fi
+          # Only a 404 means the tag is free; any other error stops the release.
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>&1); then
+            echo "::error::v$VERSION already exists"; exit 1
+          elif ! grep -q "HTTP 404" <<<"$out"; then
+            echo "::error::Couldn't check whether v$VERSION exists: $out"; exit 1
+          fi
+
   build:
     name: Build ${{ matrix.vsce_target }}
+    needs: version
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
@@ -61,10 +90,10 @@ jobs:
 
       - name: Download lsp
         env:
-          GH_TOKEN: ${{ github.token }} 
+          GH_TOKEN: ${{ github.token }}
+          LSP_VERSION: ${{ inputs.lspVersion }}
         run: |
           mkdir -p bin
-          LSP_VERSION="${{ inputs.lspVersion }}"
           OS="${{ matrix.go_os }}"
           ARCH="${{ matrix.go_arch }}"
           EXT="${{ matrix.archive_ext }}"
@@ -93,7 +122,9 @@ jobs:
         run: ls -la bin/
 
       - name: Set version
-        run: npm version "${{ inputs.version }}" --no-git-tag-version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version
 
       - name: Package extension
         run: npm run vscode:package -- --target=${{ matrix.vsce_target }} --pre-release
@@ -108,6 +139,9 @@ jobs:
     name: Create Pre-release
     runs-on: ubuntu-latest
     needs: build
+    environment: prod
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -116,10 +150,12 @@ jobs:
       - name: Create GitHub pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
-          gh release create "v${{ inputs.version }}" \
-            --repo "${{ github.repository }}" \
-            --title "v${{ inputs.version }}" \
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "v$VERSION" \
+            --target "$GITHUB_SHA" \
             --prerelease \
             --generate-notes \
             artifacts/**/*.vsix
