@@ -141,15 +141,23 @@ jobs:
     needs: build
     environment: prod
     permissions:
-      contents: write
+      contents: read
+      id-token: write
     steps:
+      - uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        id: tag-token
+        with:
+          domain: sts.infracost.io
+          scope: infracost
+          identity: vscode-infracost-tag
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
       - name: Create GitHub pre-release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.tag-token.outputs.token }}
           VERSION: ${{ inputs.version }}
         run: |
           gh release create "v$VERSION" \
